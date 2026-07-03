@@ -1,0 +1,80 @@
+# Synchronous OPD baseline: Qwen3-4B student -> Qwen3-30B-A3B teacher.
+# Runtime copy used by AsyncOPD:
+# /tmp/async-opd/configs/baselines/opd_qwen3_4b_30b_a3b_sync_8gpu_5step.yaml
+model:
+  path: Qwen/Qwen3-4B-Base
+teacher:
+  path: Qwen/Qwen3-30B-A3B-Instruct-2507
+  gpu_ids: 0,1
+  n_gpus: 2
+  scoring_batch_size: 2
+  vllm:
+    tensor_parallel_size: 2
+    n_logprobs: 1
+    max_model_len: 18688
+    max_num_seqs: 4
+    gpu_memory_utilization: 0.92
+    enforce_eager: true
+data:
+  train_files: hf:agentica-org/DeepScaleR-Preview-Dataset
+  val_files: hf:Maxwell-Jia/AIME_2024
+  prompt_template: '{problem}
+
+    Please reason step by step, and put your final answer within \boxed{{}}.'
+  answer_key: answer
+  enable_thinking: false
+  prompt_key: problem
+  max_prompt_length: 2048
+  max_response_length: 16384
+rollout:
+  gpu_ids: 2,3,4,5
+  n_gpus: 4
+  pin_cpu_affinity: true
+  bind_numa_memory: true
+  temperature: 1.0
+  top_p: 1.0
+  top_k: -1
+  vllm:
+    tensor_parallel_size: 1
+    max_model_len: 18432
+    max_num_seqs: 512
+    gpu_memory_utilization: 0.85
+    enforce_eager: true
+trainer:
+  gpu_ids: 6,7
+  n_gpus: 2
+  batch_size: 256
+  micro_batch_size: 2
+  mini_batch_size: 32
+  use_torch_compile: false
+  total_steps: 5
+  total_epochs: 1
+  use_sequence_packing: true
+  save_freq: -1
+  optim:
+    lr: 3e-6
+    lr_decay_style: constant
+    lr_warmup_steps_ratio: 0.0
+    weight_decay: 0.01
+    min_lr: 3e-6
+  kl_chunk_size: 64
+algorithm:
+  mode: opd
+  opd:
+    kl_loss_mode: forward_kl
+pipeline:
+  scheduling_mode: n_step_off
+  n_step_off:
+    step_off: 0
+    implementation: classic
+eval:
+  freq: -1
+  mode:
+  - post_allgpu
+  before_train: false
+  batch_size: 30
+  n_samples: 32
+  temperature: 1.0
+weight_sync:
+  backend: nccl
+  nccl_timeout_hours: 48
